@@ -955,6 +955,45 @@ def process_image(src: Path, dst: Path, analyzer, cfg: dict, dry_run: bool, coll
 
 # ── PDF redaction ─────────────────────────────────────────────────────────────
 
+def _whole_word_rects(page, rects):
+    """Drop search_for hits that sit inside a longer word.
+
+    page.search_for is a case-insensitive SUBSTRING search over the whole page, so a
+    keyword `ren` matched once as a word would also black out the "ren" in "current".
+    A hit is dropped only when a letter/digit on the same line touches its left or
+    right edge. When the surrounding characters can't be read, the hit is kept —
+    never under-redact.
+    """
+    if not rects:
+        return rects
+    lines = []   # each line: list of (char, bbox) in reading order
+    for block in page.get_text("rawdict")["blocks"]:
+        for line in block.get("lines", []):
+            chars = [(ch["c"], ch["bbox"]) for span in line["spans"] for ch in span["chars"]]
+            if chars:
+                lines.append(chars)
+
+    def inside(bbox, r):
+        cx, cy = (bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2
+        return r.x0 <= cx <= r.x1 and r.y0 <= cy <= r.y1
+
+    kept = []
+    for r in rects:
+        boundary_ok = True
+        for chars in lines:
+            idx = [i for i, (_, b) in enumerate(chars) if inside(b, r)]
+            if not idx:
+                continue
+            before = chars[idx[0] - 1][0] if idx[0] > 0 else ""
+            after = chars[idx[-1] + 1][0] if idx[-1] + 1 < len(chars) else ""
+            if before.isalnum() or after.isalnum():
+                boundary_ok = False
+            break
+        if boundary_ok:
+            kept.append(r)
+    return kept
+
+
 def process_pdf(src: Path, dst: Path, analyzer, cfg: dict, dry_run: bool, collector=None):
     """
     Digital pages  → PyMuPDF native redaction annotations (preserves PDF structure).
@@ -998,7 +1037,7 @@ def process_pdf(src: Path, dst: Path, analyzer, cfg: dict, dry_run: bool, collec
                 # Count and annotate only when search_for confirms placement.
                 # search_for returns [] on line-wrapped/ligature/whitespace mismatch —
                 # incrementing before the call would silently report a phantom redaction.
-                quads = out_page.search_for(phrase)
+                quads = _whole_word_rects(out_page, out_page.search_for(phrase))
                 if not quads:
                     log.warning(
                         f"  PDF p{page_num+1}: phrase not found in rendered layout "
