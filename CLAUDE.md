@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Workspace for local AI tooling experiments. Not a single project — a collection of independent Python CLI tools and scripts. Privacy-first: tools default to local execution, no network calls at runtime.
 
-No build system, no top-level package, no shared dependency manifest, no test runner. Each tool is self-contained in its own folder with its own README and (if needed) its own `.venv`. There is no monorepo glue — touching one tool does not affect another.
+No build system, no top-level package, no shared dependency manifest. Each tool is self-contained in its own folder with its own README and (if needed) its own `.venv`. There is no monorepo glue — touching one tool does not affect another.
 
 Git repository (`main` branch).
 
@@ -18,7 +18,7 @@ Git repository (`main` branch).
   - `find-duplicates/find_duplicates.py` — content-hash dedup; edit `TARGET_DIRECTORY` at top before running
   - `find-files/find_files.py` — `python find_files.py [directory] [extension]` (defaults: cwd, `.py`)
   - `find-empty-folders/find_empty_folders.py` — `python find_empty_folders.py [directory]`
-  - `search-session-logs/search_session_logs.py` — `python search_session_logs.py <query> [directory]` (searches `.claude/session-logs/`)
+  - `search-session-logs/search_session_logs.py` — `python search_session_logs.py <query> [directory]` (searches the directory given; default `.claude/session-logs/` if it exists, else the current directory)
   - `migrate-cowork-sessions/` — one-time Cowork→Claude Code transcript+memory migration + a property-based verifier (`verify_migration.py`); stdlib-only, config via gitignored `.env` (`demo.env` template). Has its own nested `CLAUDE.md`, `tests/` (`python3 -m unittest discover -s tests`), operator runbook, and `VERIFICATION.md`.
 
 
